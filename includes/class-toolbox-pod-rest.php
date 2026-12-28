@@ -142,6 +142,7 @@ final class Toolbox_POD_REST {
 			'api_version'  => 1,
 		);
 		update_option( Toolbox_POD_Plugin::CONNECTION_OPTION, $connection, false );
+		self::forget_cached_answers();
 		// A reconnect: the key the previous connection used is ours to delete.
 		$replaced = isset( $request['replaced_key_id'] ) ? (int) $request['replaced_key_id'] : ( $previous && ! empty( $previous['key_id'] ) ? (int) $previous['key_id'] : 0 );
 		$deleted  = $replaced > 0 && $replaced !== $key_id && self::delete_our_key( $replaced );
@@ -168,12 +169,23 @@ final class Toolbox_POD_REST {
 		$key_id     = isset( $request['key_id'] ) ? (int) $request['key_id'] : ( $connection && ! empty( $connection['key_id'] ) ? (int) $connection['key_id'] : 0 );
 		$deleted    = $request['delete_key'] && $key_id > 0 && self::delete_our_key( $key_id );
 		delete_option( Toolbox_POD_Plugin::CONNECTION_OPTION );
+		self::forget_cached_answers();
 		return rest_ensure_response(
 			array(
 				'connected'   => false,
 				'key_deleted' => $deleted,
 			)
 		);
+	}
+
+	/**
+	 * What Toolbox POD answered for the previous connection (account, plan, reconnect notice, shipping, checks) is
+	 * not true of the next one.
+	 */
+	private static function forget_cached_answers() {
+		delete_option( Toolbox_POD_API::NEEDS_RECONNECT_OPTION );
+		delete_transient( Toolbox_POD_API::SHIPPING_TRANSIENT );
+		Toolbox_POD_Status::clear_cache();
 	}
 
 	/**
